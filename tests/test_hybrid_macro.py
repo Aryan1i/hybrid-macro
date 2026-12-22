@@ -1,0 +1,88 @@
+"""Unit tests for hybrid-macro core matching and coordinate logic."""
+
+from __future__ import annotations
+
+import unittest
+
+from hybrid_macro.adb_utils import find_node_at
+from hybrid_macro.recorder import _scale_coord
+from hybrid_macro.replayer import match_node
+
+
+SAMPLE_NODES = [
+    {
+        "text": "",
+        "content_desc": "",
+        "resource_id": "com.app:id/container",
+        "class_name": "android.widget.FrameLayout",
+        "package": "com.app",
+        "clickable": False,
+        "enabled": True,
+        "bounds": [0, 0, 720, 1600],
+        "center": [360, 800],
+        "area": 720 * 1600,
+    },
+    {
+        "text": "Search",
+        "content_desc": "Search button",
+        "resource_id": "com.app:id/search_btn",
+        "class_name": "android.widget.Button",
+        "package": "com.app",
+        "clickable": True,
+        "enabled": True,
+        "bounds": [40, 100, 680, 180],
+        "center": [360, 140],
+        "area": 640 * 80,
+    },
+    {
+        "text": "Settings",
+        "content_desc": "",
+        "resource_id": "",
+        "class_name": "android.widget.TextView",
+        "package": "com.app",
+        "clickable": True,
+        "enabled": True,
+        "bounds": [40, 220, 300, 280],
+        "center": [170, 250],
+        "area": 260 * 60,
+    },
+]
+
+
+class HybridMacroTests(unittest.TestCase):
+    def test_scale_coord(self) -> None:
+        self.assertEqual(_scale_coord(0, 0, 719, 720), 0)
+        self.assertEqual(_scale_coord(719, 0, 719, 720), 720)
+        self.assertEqual(_scale_coord(360, 0, 720, 720), 360)
+
+    def test_find_node_at_prefers_specific_child(self) -> None:
+        node = find_node_at(SAMPLE_NODES, 100, 140)
+        self.assertIsNotNone(node)
+        assert node is not None
+        self.assertEqual(node["resource_id"], "com.app:id/search_btn")
+
+    def test_match_node_priority(self) -> None:
+        n1, s1 = match_node(
+            SAMPLE_NODES,
+            {"resource_id": "com.app:id/search_btn", "text": "Search", "content_desc": ""},
+        )
+        self.assertEqual(s1, "resource_id+text")
+        self.assertEqual(n1["center"], [360, 140])
+
+        n2, s2 = match_node(
+            SAMPLE_NODES,
+            {"resource_id": "", "text": "Settings", "content_desc": ""},
+        )
+        self.assertEqual(s2, "text")
+        self.assertEqual(n2["center"], [170, 250])
+
+        n3, s3 = match_node(
+            SAMPLE_NODES,
+            {"resource_id": "", "text": "NonExistent", "content_desc": ""},
+        )
+        self.assertIsNone(n3)
+        self.assertEqual(s3, "")
+
+
+if __name__ == "__main__":
+    unittest.main()
