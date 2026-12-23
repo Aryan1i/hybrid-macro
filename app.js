@@ -7,9 +7,26 @@
   const toolCount = document.getElementById("tool-count");
   const searchInput = document.getElementById("search-input");
   const filterPills = document.querySelectorAll(".pill");
+  const savedFilterPill = document.getElementById("saved-filter-pill");
+  const authArea = document.getElementById("auth-area");
+
+  const authModal = document.getElementById("auth-modal");
+  const authCloseBtn = document.getElementById("auth-close-btn");
+  const authTabs = document.querySelectorAll(".auth-tab");
+  const authForm = document.getElementById("auth-form");
+  const authModalTitle = document.getElementById("auth-modal-title");
+  const authSubtitle = document.getElementById("auth-subtitle");
+  const nameFieldWrap = document.getElementById("name-field-wrap");
+  const authName = document.getElementById("auth-name");
+  const authEmail = document.getElementById("auth-email");
+  const authPassword = document.getElementById("auth-password");
+  const authError = document.getElementById("auth-error");
+  const authSubmitBtn = document.getElementById("auth-submit-btn");
 
   let activePlatform = "all";
   let searchQuery = "";
+  let currentUser = null;
+  let authMode = "login";
 
   function esc(str) {
     return String(str)
@@ -30,10 +47,129 @@
     });
   }
 
+  function initialsFor(name) {
+    const parts = String(name || "U").trim().split(/\s+/);
+    return parts.slice(0, 2).map((p) => p[0]?.toUpperCase() || "").join("") || "U";
+  }
+
+  function isBookmarked(toolId) {
+    return Boolean(currentUser && Array.isArray(currentUser.bookmarks) && currentUser.bookmarks.includes(toolId));
+  }
+
+  async function apiRequest(url, options = {}) {
+    const res = await fetch(url, {
+      credentials: "same-origin",
+      headers: { "Content-Type": "application/json", ...(options.headers || {}) },
+      ...options,
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) {
+      throw new Error(data.error || `Request failed (${res.status})`);
+    }
+    return data;
+  }
+
+  function renderAuthHeader() {
+    if (currentUser) {
+      savedFilterPill.classList.remove("hidden");
+      const count = (currentUser.bookmarks || []).length;
+      authArea.innerHTML = `
+        <div class="user-pill">
+          <span class="user-avatar">${esc(initialsFor(currentUser.name))}</span>
+          <span class="user-name">${esc(currentUser.name)}</span>
+          <span class="muted" style="font-size:0.78rem">★ ${count}</span>
+          <button class="btn btn-ghost btn-sm" id="logout-btn">Log out</button>
+        </div>`;
+      document.getElementById("logout-btn").addEventListener("click", handleLogout);
+    } else {
+      savedFilterPill.classList.add("hidden");
+      if (activePlatform === "saved") {
+        activePlatform = "all";
+        filterPills.forEach((p) => p.classList.toggle("active", p.dataset.platform === "all"));
+      }
+      authArea.innerHTML = `
+        <button class="btn btn-ghost" id="open-login-btn">Log in</button>
+        <button class="btn btn-primary" id="open-signup-btn">Sign up</button>`;
+      document.getElementById("open-login-btn").addEventListener("click", () => openAuthModal("login"));
+      document.getElementById("open-signup-btn").addEventListener("click", () => openAuthModal("signup"));
+    }
+  }
+
+  function setAuthMode(mode) {
+    authMode = mode;
+    authError.classList.add("hidden");
+    authTabs.forEach((t) => t.classList.toggle("active", t.dataset.authMode === mode));
+    if (mode === "signup") {
+      nameFieldWrap.classList.remove("hidden");
+      authModalTitle.textContent = "Create your account";
+      authSubtitle.textContent = "Sign up to save tools, bookmark docs, and track your setup.";
+      authSubmitBtn.textContent = "Create account";
+      authPassword.setAttribute("autocomplete", "new-password");
+    } else {
+      nameFieldWrap.classList.add("hidden");
+      authModalTitle.textContent = "Welcome back";
+      authSubtitle.textContent = "Log in to access your saved tools and bookmarks.";
+      authSubmitBtn.textContent = "Log in";
+      authPassword.setAttribute("autocomplete", "current-password");
+    }
+  }
+
+  function openAuthModal(mode = "login") {
+    setAuthMode(mode);
+    authModal.classList.remove("hidden");
+    (mode === "signup" ? authName : authEmail).focus();
+  }
+
+  function closeAuthModal() {
+    authModal.classList.add("hidden");
+    authError.classList.add("hidden");
+  }
+
+  async function loadCurrentUser() {
+    try {
+      const data = await apiRequest("/api/me", { method: "GET" });
+      currentUser = data.user || null;
+    } catch {
+      currentUser = null;
+    }
+    renderAuthHeader();
+    handleRoute();
+  }
+
+  async function handleLogout() {
+    try {
+      await apiRequest("/api/logout", { method: "POST", body: "{}" });
+    } catch {
+      // ignore
+    }
+    currentUser = null;
+    renderAuthHeader();
+    handleRoute();
+  }
+
+  async function toggleBookmark(toolId) {
+    if (!currentUser) {
+      openAuthModal("signup");
+      return;
+    }
+    try {
+      const data = await apiRequest("/api/bookmarks", {
+        method: "POST",
+        body: JSON.stringify({ tool_id: toolId }),
+      });
+      currentUser = data.user;
+      renderAuthHeader();
+      handleRoute();
+    } catch (err) {
+      alert(err.message);
+    }
+  }
+
   function renderCatalog() {
     const filtered = catalog.filter((t) => {
       const matchesPlatform =
         activePlatform === "all" ||
+        (activePlatform === "saved" && isBookmarked(t.id)) ||
         t.platforms.map((p) => p.toLowerCase()).includes(activePlatform);
       const q = searchQuery.trim().toLowerCase();
       const matchesQuery =
@@ -47,13 +183,22 @@
     toolCount.textContent = `${filtered.length} tool${filtered.length === 1 ? "" : "s"}`;
 
     const cardsHtml = filtered
-      .map(
-        (t) => `
+      .map((t) => {
+        const saved = isBookmarked(t.id);
+        return `
       <article class="tool-card">
         <div>
           <div class="tool-card-top">
-            <span class="tool-name">${esc(t.name)}</span>
-            <span class="status-badge">v${esc(t.version)}</span>
+            <div class="tool-title-wrap">
+              <span class="tool-name">${esc(t.name)}</span>
+              <span class="status-badge">v${esc(t.version)}</span>
+            </div>
+            <button
+              class="bookmark-btn ${saved ? "saved" : ""}"
+              data-bookmark="${esc(t.id)}"
+              title="${saved ? "Saved to account" : "Save tool"}"
+              aria-label="${saved ? "Remove bookmark" : "Save tool"}"
+            >${saved ? "★" : "☆"}</button>
           </div>
           <p class="tool-tagline">${esc(t.tagline)}</p>
           <p class="tool-desc">${esc(t.description)}</p>
@@ -65,8 +210,8 @@
           <button class="btn btn-primary" data-open-tool="${esc(t.id)}">Features & Docs</button>
           <a class="btn" href="${esc(t.repoUrl)}" target="_blank" rel="noopener">GitHub</a>
         </div>
-      </article>`
-      )
+      </article>`;
+      })
       .join("");
 
     const comingSoonCard = `
@@ -76,7 +221,7 @@
             <span class="tool-name muted">+ More tools soon</span>
           </div>
           <p class="tool-desc">
-            This hub is built to grow. Add new tools to <code>website/data/tools.js</code> and they automatically appear here with install tabs and documentation.
+            Add new tools to <code>website/data/tools.js</code> and they automatically appear here with install tabs, bookmarks, and docs.
           </p>
         </div>
       </article>`;
@@ -85,9 +230,12 @@
 
     toolsGrid.querySelectorAll("[data-open-tool]").forEach((btn) => {
       btn.addEventListener("click", () => {
-        const id = btn.getAttribute("data-open-tool");
-        window.location.hash = `tool/${id}`;
+        window.location.hash = `tool/${btn.getAttribute("data-open-tool")}`;
       });
+    });
+
+    toolsGrid.querySelectorAll("[data-bookmark]").forEach((btn) => {
+      btn.addEventListener("click", () => toggleBookmark(btn.getAttribute("data-bookmark")));
     });
   }
 
@@ -102,7 +250,10 @@
       return `
         <div class="doc-code-wrap">
           <div class="doc-code-head">
-            <span>${esc(block.label || "Terminal")}</span>
+            <div class="term-left">
+              <span class="term-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></span>
+              <span>${esc(block.label || "Terminal")}</span>
+            </div>
             <button class="copy-btn" data-copy="${esc(block.code)}">Copy</button>
           </div>
           <pre class="code-block"><code>${esc(block.code)}</code></pre>
@@ -122,6 +273,7 @@
     detailView.classList.remove("hidden");
 
     const firstInstall = tool.installMethods[0];
+    const saved = isBookmarked(tool.id);
 
     detailView.innerHTML = `
       <button class="btn back-btn" id="back-to-catalog">← All Tools</button>
@@ -136,19 +288,23 @@
           </div>
         </div>
         <div class="card-actions">
+          <button class="btn" id="detail-bookmark-btn">${saved ? "★ Saved" : "☆ Save Tool"}</button>
           <a class="btn btn-primary" href="${esc(tool.repoUrl)}" target="_blank" rel="noopener">View on GitHub</a>
         </div>
       </div>
 
       <section class="install-box">
         <div class="install-tabs">
-          <div class="tab-group" id="install-tab-group">
-            ${tool.installMethods
-              .map(
-                (m, idx) =>
-                  `<button class="tab-btn ${idx === 0 ? "active" : ""}" data-install-tab="${esc(m.id)}">${esc(m.label)}</button>`
-              )
-              .join("")}
+          <div class="term-left">
+            <span class="term-dots"><span class="dot-red"></span><span class="dot-yellow"></span><span class="dot-green"></span></span>
+            <div class="tab-group" id="install-tab-group">
+              ${tool.installMethods
+                .map(
+                  (m, idx) =>
+                    `<button class="tab-btn ${idx === 0 ? "active" : ""}" data-install-tab="${esc(m.id)}">${esc(m.label)}</button>`
+                )
+                .join("")}
+            </div>
           </div>
           <button class="copy-btn" id="copy-install-btn">Copy</button>
         </div>
@@ -195,6 +351,9 @@
     document.getElementById("back-to-catalog").addEventListener("click", () => {
       window.location.hash = "";
     });
+    document.getElementById("detail-bookmark-btn").addEventListener("click", () => {
+      toggleBookmark(tool.id);
+    });
 
     const installCodeEl = document.getElementById("install-code");
     const copyInstallBtn = document.getElementById("copy-install-btn");
@@ -207,9 +366,7 @@
         const methodId = tabBtn.getAttribute("data-install-tab");
         const method = tool.installMethods.find((m) => m.id === methodId);
         if (!method) return;
-        detailView
-          .querySelectorAll("[data-install-tab]")
-          .forEach((b) => b.classList.remove("active"));
+        detailView.querySelectorAll("[data-install-tab]").forEach((b) => b.classList.remove("active"));
         tabBtn.classList.add("active");
         currentInstallText = method.commands.join("\n");
         installCodeEl.textContent = currentInstallText;
@@ -222,9 +379,7 @@
 
     detailView.querySelectorAll("[data-doc-target]").forEach((navBtn) => {
       navBtn.addEventListener("click", () => {
-        detailView
-          .querySelectorAll("[data-doc-target]")
-          .forEach((b) => b.classList.remove("active"));
+        detailView.querySelectorAll("[data-doc-target]").forEach((b) => b.classList.remove("active"));
         navBtn.classList.add("active");
         const target = document.getElementById(navBtn.getAttribute("data-doc-target"));
         if (target) {
@@ -251,6 +406,40 @@
     }
   }
 
+  authCloseBtn.addEventListener("click", closeAuthModal);
+  authModal.addEventListener("click", (e) => {
+    if (e.target === authModal) closeAuthModal();
+  });
+  authTabs.forEach((tab) => {
+    tab.addEventListener("click", () => setAuthMode(tab.dataset.authMode));
+  });
+
+  authForm.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    authError.classList.add("hidden");
+    const endpoint = authMode === "signup" ? "/api/signup" : "/api/login";
+    const payload = {
+      name: authName.value,
+      email: authEmail.value,
+      password: authPassword.value,
+    };
+
+    try {
+      const data = await apiRequest(endpoint, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      currentUser = data.user;
+      authForm.reset();
+      closeAuthModal();
+      renderAuthHeader();
+      handleRoute();
+    } catch (err) {
+      authError.textContent = err.message;
+      authError.classList.remove("hidden");
+    }
+  });
+
   searchInput.addEventListener("input", (e) => {
     searchQuery = e.target.value;
     renderCatalog();
@@ -276,5 +465,5 @@
   });
 
   window.addEventListener("hashchange", handleRoute);
-  handleRoute();
+  loadCurrentUser();
 })();
