@@ -11,17 +11,25 @@
     <link rel="stylesheet" href="styles.css" />
   </head>
   <body>
+    <div class="bg-grid" aria-hidden="true"></div>
+
     <header class="site-header">
       <div class="container header-inner">
         <a href="#" class="brand">
-          <span class="brand-dot" aria-hidden="true"></span>
+          <span class="brand-mark" aria-hidden="true">⚡</span>
           <span>Aryan1i Tools</span>
         </a>
+
         <nav class="nav-links" aria-label="Primary">
           <button class="nav-btn" id="nav-tools">Tools</button>
-          <button class="nav-btn" id="nav-docs">Documentation</button>
+          <button class="nav-btn" id="nav-docs">Docs</button>
           <a href="https://github.com/Aryan1i" target="_blank" rel="noopener">GitHub</a>
         </nav>
+
+        <div class="auth-area" id="auth-area">
+          <button class="btn btn-ghost" id="open-login-btn">Log in</button>
+          <button class="btn btn-primary" id="open-signup-btn">Sign up</button>
+        </div>
       </div>
     </header>
 
@@ -29,11 +37,24 @@
       <div id="catalog-view">
         <section class="hero">
           <div class="container">
-            <div class="hero-badge">Open-Source Developer Tools</div>
-            <h1>Automation tools you can install &amp; run in seconds.</h1>
-            <p>
-              Browse utilities for Android automation, hybrid AI workflows, and developer productivity—complete with features, documentation, and one-line install commands.
+            <div class="hero-badge">
+              <span class="pulse-dot" aria-hidden="true"></span>
+              Open-Source Automation &amp; CLI Hub
+            </div>
+            <h1>
+              Powerful developer tools.<br />
+              <span class="gradient-text">Install &amp; run in seconds.</span>
+            </h1>
+            <p class="hero-sub">
+              Explore mobile automation software, read step-by-step documentation, save your favorite tools to your account, and install them directly on your PC or Mac.
             </p>
+
+            <div class="hero-stats">
+              <div class="stat-pill"><strong>Zero-bloat</strong> CLI tools</div>
+              <div class="stat-pill"><strong>macOS / Linux / Windows</strong></div>
+              <div class="stat-pill"><strong>Free</strong> &amp; open source</div>
+            </div>
+
             <div class="toolbar">
               <input
                 type="search"
@@ -48,6 +69,7 @@
                 <button class="pill" data-platform="linux">Linux</button>
                 <button class="pill" data-platform="windows">Windows</button>
                 <button class="pill" data-platform="android">Android</button>
+                <button class="pill hidden" id="saved-filter-pill" data-platform="saved">★ Saved</button>
               </div>
             </div>
           </div>
@@ -67,9 +89,42 @@
       <div id="detail-view" class="container detail-view hidden"></div>
     </main>
 
+    <!-- Auth Modal -->
+    <div class="modal-backdrop hidden" id="auth-modal" role="dialog" aria-modal="true" aria-labelledby="auth-modal-title">
+      <div class="modal-card">
+        <button class="modal-close" id="auth-close-btn" aria-label="Close">✕</button>
+        <div class="auth-tabs">
+          <button class="auth-tab active" data-auth-mode="login">Log in</button>
+          <button class="auth-tab" data-auth-mode="signup">Create account</button>
+        </div>
+        <h2 id="auth-modal-title">Welcome back</h2>
+        <p class="muted auth-subtitle" id="auth-subtitle">
+          Log in to save your favorite tools and sync your bookmarks.
+        </p>
+
+        <form id="auth-form" novalidate>
+          <div class="form-field hidden" id="name-field-wrap">
+            <label for="auth-name">Full Name</label>
+            <input type="text" id="auth-name" placeholder="Aryan Gupta" autocomplete="name" />
+          </div>
+          <div class="form-field">
+            <label for="auth-email">Email</label>
+            <input type="email" id="auth-email" placeholder="you@example.com" required autocomplete="email" />
+          </div>
+          <div class="form-field">
+            <label for="auth-password">Password</label>
+            <input type="password" id="auth-password" placeholder="At least 6 characters" required autocomplete="current-password" />
+          </div>
+          <div class="form-error hidden" id="auth-error"></div>
+          <button type="submit" class="btn btn-primary btn-full" id="auth-submit-btn">Log in</button>
+        </form>
+      </div>
+    </div>
+
     <footer class="site-footer">
-      <div class="container">
-        Built for fast local installs and clear documentation. Add more tools in <code>website/data/tools.js</code>.
+      <div class="container footer-inner">
+        <span>Built for fast local installs and clear documentation.</span>
+        <span class="muted">Add more tools in <code>website/data/tools.js</code></span>
       </div>
     </footer>
 
