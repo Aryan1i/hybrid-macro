@@ -1,4 +1,4 @@
-"""Lightweight static + SQLite auth server for the Aryan1i Tools website."""
+"""Lightweight static + SQLite auth server for the TapForge website."""
 
 from __future__ import annotations
 
@@ -70,7 +70,7 @@ def _hash_password(password: str, salt: str) -> str:
 
 
 class AppHandler(BaseHTTPRequestHandler):
-    server_version = "Aryan1iTools/1.0"
+    server_version = "TapForge/1.0"
 
     def log_message(self, format: str, *args: Any) -> None:
         pass
@@ -291,7 +291,7 @@ class AppHandler(BaseHTTPRequestHandler):
 def main() -> None:
     init_db()
     server = ThreadingHTTPServer(("127.0.0.1", 8765), AppHandler)
-    print("Serving Aryan1i Tools at http://localhost:8765", flush=True)
+    print("Serving TapForge at http://localhost:8765", flush=True)
     server.serve_forever()
 
 
