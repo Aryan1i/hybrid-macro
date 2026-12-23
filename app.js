@@ -62,11 +62,77 @@
       headers: { "Content-Type": "application/json", ...(options.headers || {}) },
       ...options,
     });
+    if (res.status === 404 && url.startsWith("/api/")) {
+      return localAuthFallback(url, options);
+    }
     const data = await res.json().catch(() => ({}));
     if (!res.ok) {
       throw new Error(data.error || `Request failed (${res.status})`);
     }
     return data;
+  }
+
+  // Fallback for static hosting (e.g. Vercel / GitHub Pages) when server.py is not running
+  function localAuthFallback(url, options) {
+    const USERS_KEY = "tapforge_users_v1";
+    const SESSION_KEY = "tapforge_session_v1";
+    const users = JSON.parse(localStorage.getItem(USERS_KEY) || "[]");
+    const sessionEmail = localStorage.getItem(SESSION_KEY);
+    const body = options.body ? JSON.parse(options.body) : {};
+
+    const toPublic = (u) => ({
+      id: u.id,
+      name: u.name,
+      email: u.email,
+      bookmarks: u.bookmarks || [],
+    });
+
+    if (url === "/api/me") {
+      const u = users.find((x) => x.email === sessionEmail);
+      return { user: u ? toPublic(u) : null };
+    }
+
+    if (url === "/api/signup") {
+      const name = String(body.name || "").trim();
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      if (name.length < 2) throw new Error("Name must be at least 2 characters.");
+      if (!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) throw new Error("Please enter a valid email address.");
+      if (password.length < 6) throw new Error("Password must be at least 6 characters.");
+      if (users.some((x) => x.email === email)) throw new Error("An account with this email already exists.");
+
+      const newUser = { id: Date.now(), name, email, password, bookmarks: [] };
+      users.push(newUser);
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      localStorage.setItem(SESSION_KEY, email);
+      return { user: toPublic(newUser) };
+    }
+
+    if (url === "/api/login") {
+      const email = String(body.email || "").trim().toLowerCase();
+      const password = String(body.password || "");
+      const u = users.find((x) => x.email === email && x.password === password);
+      if (!u) throw new Error("Invalid email or password.");
+      localStorage.setItem(SESSION_KEY, email);
+      return { user: toPublic(u) };
+    }
+
+    if (url === "/api/logout") {
+      localStorage.removeItem(SESSION_KEY);
+      return { ok: true };
+    }
+
+    if (url === "/api/bookmarks") {
+      const idx = users.findIndex((x) => x.email === sessionEmail);
+      if (idx === -1) throw new Error("Please log in to save tools.");
+      const toolId = String(body.tool_id || "").trim();
+      const bm = users[idx].bookmarks || [];
+      users[idx].bookmarks = bm.includes(toolId) ? bm.filter((id) => id !== toolId) : [...bm, toolId];
+      localStorage.setItem(USERS_KEY, JSON.stringify(users));
+      return { user: toPublic(users[idx]) };
+    }
+
+    throw new Error("Endpoint not found");
   }
 
   function renderAuthHeader() {
