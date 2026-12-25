@@ -211,3 +211,16 @@ hybrid-macro/
 ```bash
 PYTHONPATH=src python3 -m unittest discover -s tests -v
 ```
+
+---
+
+## TapForge Website
+
+The `website/` folder hosts the **TapForge** developer catalog, installation guides, and documentation site:
+
+- **Live site:** [https://aryan1i.github.io/hybrid-macro/](https://aryan1i.github.io/hybrid-macro/)
+- **Run locally (with SQLite auth & bookmarks):**
+  ```bash
+  python3 website/server.py
+  ```
+  Then open `http://localhost:8765`.
