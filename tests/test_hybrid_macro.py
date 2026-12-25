@@ -2,9 +2,13 @@
 
 from __future__ import annotations
 
+import json
+import tempfile
 import unittest
+from pathlib import Path
 
 from hybrid_macro.adb_utils import find_node_at
+from hybrid_macro.cli import main as cli_main
 from hybrid_macro.recorder import _scale_coord
 from hybrid_macro.replayer import match_node
 
@@ -82,6 +86,37 @@ class HybridMacroTests(unittest.TestCase):
         )
         self.assertIsNone(n3)
         self.assertEqual(s3, "")
+
+        n4, s4 = match_node(
+            SAMPLE_NODES,
+            {"resource_id": "com.app:id/search_btn", "text": "", "content_desc": "Search button"},
+        )
+        self.assertEqual(s4, "resource_id+content_desc")
+        self.assertEqual(n4["center"], [360, 140])
+
+        n5, s5 = match_node(
+            SAMPLE_NODES,
+            {"resource_id": "", "text": "", "content_desc": "Search button"},
+        )
+        self.assertEqual(s5, "content_desc")
+        self.assertEqual(n5["center"], [360, 140])
+
+        n6, s6 = match_node(
+            SAMPLE_NODES,
+            {"resource_id": "com.app:id/search_btn", "text": "", "content_desc": ""},
+        )
+        self.assertEqual(s6, "resource_id")
+        self.assertEqual(n6["center"], [360, 140])
+
+    def test_cli_list_and_show_with_temp_dir(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wf_dir = Path(tmp)
+            (wf_dir / "sample.json").write_text(
+                json.dumps({"name": "sample", "steps": [{"action": "tap"}]}),
+                encoding="utf-8",
+            )
+            self.assertEqual(cli_main(["--workflows-dir", str(wf_dir), "list"]), 0)
+            self.assertEqual(cli_main(["--workflows-dir", str(wf_dir), "show", "sample"]), 0)
 
 
 if __name__ == "__main__":
