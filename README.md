@@ -191,6 +191,7 @@ Recorded workflows are stored as human-readable JSON:
 
 ```text
 hybrid-macro/
+├── LICENSE
 ├── pyproject.toml
 ├── README.md
 ├── src/hybrid_macro/
@@ -200,8 +201,10 @@ hybrid-macro/
 │   ├── llm_fallback.py   # Zero-dependency Gemini / OpenAI fallback client
 │   ├── recorder.py       # Live getevent stream + uiautomator snapshot recorder
 │   └── replayer.py       # Deterministic selector matcher + replay engine
-└── tests/
-    └── test_hybrid_macro.py
+├── tests/
+│   ├── test_hybrid_macro.py
+│   └── test_website_server.py
+└── website/              # TapForge developer catalog, docs, and local auth server
 ```
 
 ---
