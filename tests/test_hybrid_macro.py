@@ -6,11 +6,12 @@ import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
-from hybrid_macro.adb_utils import find_node_at
+from hybrid_macro.adb_utils import _parse_bounds, dump_ui_nodes, find_node_at
 from hybrid_macro.cli import main as cli_main
 from hybrid_macro.recorder import _scale_coord
-from hybrid_macro.replayer import match_node
+from hybrid_macro.replayer import ReplayError, match_node, replay_macro
 
 
 SAMPLE_NODES = [
@@ -117,6 +118,34 @@ class HybridMacroTests(unittest.TestCase):
             )
             self.assertEqual(cli_main(["--workflows-dir", str(wf_dir), "list"]), 0)
             self.assertEqual(cli_main(["--workflows-dir", str(wf_dir), "show", "sample"]), 0)
+
+    def test_parse_bounds_and_dump_ui_nodes(self) -> None:
+        self.assertEqual(_parse_bounds("[10,20][110,220]"), [10, 20, 110, 220])
+        self.assertIsNone(_parse_bounds("invalid"))
+
+        xml = (
+            '<?xml version="1.0" encoding="UTF-8"?>'
+            '<hierarchy rotation="0">'
+            '<node text="OK" content-desc="Confirm" resource-id="com.app:id/ok" '
+            'class="android.widget.Button" package="com.app" clickable="true" '
+            'enabled="true" bounds="[0,0][100,50]" />'
+            "</hierarchy>"
+        )
+        with patch("hybrid_macro.adb_utils.run_adb", side_effect=["", xml]):
+            nodes = dump_ui_nodes()
+        self.assertEqual(len(nodes), 1)
+        self.assertEqual(nodes[0]["text"], "OK")
+        self.assertEqual(nodes[0]["center"], [50, 25])
+
+    def test_replay_rejects_unsupported_action(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wf = Path(tmp) / "bad.json"
+            wf.write_text(
+                json.dumps({"name": "bad", "steps": [{"action": "unknown_op", "wait_before_s": 0}]}),
+                encoding="utf-8",
+            )
+            with self.assertRaises(ReplayError):
+                replay_macro(wf)
 
 
 if __name__ == "__main__":
