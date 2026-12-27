@@ -2,10 +2,15 @@
 
 from __future__ import annotations
 
+import http.cookiejar
 import importlib.util
+import json
 import sqlite3
 import tempfile
+import threading
 import unittest
+import urllib.request
+from http.server import ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import patch
 
@@ -38,6 +43,48 @@ class WebsiteServerTests(unittest.TestCase):
                         ).fetchall()
                     }
             self.assertTrue({"users", "sessions", "bookmarks"}.issubset(tables))
+
+    def test_http_signup_login_and_bookmark_flow(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            db_file = Path(tmp) / "http_users.db"
+            with patch.object(tapforge_server, "DB_PATH", db_file):
+                tapforge_server.init_db()
+                server = ThreadingHTTPServer(("127.0.0.1", 0), tapforge_server.AppHandler)
+                port = server.server_address[1]
+                thread = threading.Thread(target=server.serve_forever, daemon=True)
+                thread.start()
+                try:
+                    jar = http.cookiejar.CookieJar()
+                    opener = urllib.request.build_opener(urllib.request.HTTPCookieProcessor(jar))
+
+                    def post_json(path: str, payload: dict) -> dict:
+                        req = urllib.request.Request(
+                            f"http://127.0.0.1:{port}{path}",
+                            data=json.dumps(payload).encode("utf-8"),
+                            headers={"Content-Type": "application/json"},
+                            method="POST",
+                        )
+                        with opener.open(req, timeout=5) as resp:
+                            return json.loads(resp.read().decode("utf-8"))
+
+                    signup_res = post_json(
+                        "/api/signup",
+                        {"name": "Test User", "email": "qa@example.com", "password": "password123"},
+                    )
+                    self.assertEqual(signup_res["user"]["email"], "qa@example.com")
+
+                    bm_res = post_json("/api/bookmarks", {"tool_id": "hybrid-macro"})
+                    self.assertEqual(bm_res["user"]["bookmarks"], ["hybrid-macro"])
+
+                    post_json("/api/logout", {})
+                    login_res = post_json(
+                        "/api/login",
+                        {"email": "qa@example.com", "password": "password123"},
+                    )
+                    self.assertEqual(login_res["user"]["bookmarks"], ["hybrid-macro"])
+                finally:
+                    server.shutdown()
+                    server.server_close()
 
 
 if __name__ == "__main__":
