@@ -82,6 +82,22 @@ class WebsiteServerTests(unittest.TestCase):
                         {"email": "qa@example.com", "password": "password123"},
                     )
                     self.assertEqual(login_res["user"]["bookmarks"], ["hybrid-macro"])
+
+                    # Duplicate signup returns HTTP 409
+                    with self.assertRaises(urllib.error.HTTPError) as dup_ctx:
+                        post_json(
+                            "/api/signup",
+                            {"name": "Dup", "email": "qa@example.com", "password": "password123"},
+                        )
+                    self.assertEqual(dup_ctx.exception.code, 409)
+
+                    # Wrong password returns HTTP 401
+                    with self.assertRaises(urllib.error.HTTPError) as bad_pw_ctx:
+                        post_json(
+                            "/api/login",
+                            {"email": "qa@example.com", "password": "wrongpassword"},
+                        )
+                    self.assertEqual(bad_pw_ctx.exception.code, 401)
                 finally:
                     server.shutdown()
                     server.server_close()
