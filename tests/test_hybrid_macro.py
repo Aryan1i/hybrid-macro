@@ -11,7 +11,7 @@ from unittest.mock import patch
 from hybrid_macro.adb_utils import _parse_bounds, dump_ui_nodes, find_node_at
 from hybrid_macro.cli import main as cli_main
 from hybrid_macro.llm_fallback import _compact_nodes
-from hybrid_macro.recorder import _scale_coord
+from hybrid_macro.recorder import _build_selector, _describe_selector, _scale_coord
 from hybrid_macro.replayer import ReplayError, match_node, replay_macro
 
 
@@ -159,6 +159,16 @@ class HybridMacroTests(unittest.TestCase):
         compact = _compact_nodes([empty_node, *SAMPLE_NODES], limit=2)
         self.assertEqual(len(compact), 2)
         self.assertEqual(compact[1]["text"], "Search")
+
+    def test_build_and_describe_selector(self) -> None:
+        sel = _build_selector(SAMPLE_NODES[1], 100, 140)
+        self.assertEqual(sel["resource_id"], "com.app:id/search_btn")
+        self.assertEqual(sel["fallback_xy"], [360, 140])
+        self.assertEqual(_describe_selector(sel), "Search | Search button")
+
+        empty_sel = _build_selector(None, 50, 75)
+        self.assertEqual(empty_sel["fallback_xy"], [50, 75])
+        self.assertEqual(_describe_selector(empty_sel), "coords [50, 75]")
 
 
 if __name__ == "__main__":
