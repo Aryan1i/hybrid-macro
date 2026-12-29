@@ -77,6 +77,10 @@ class WebsiteServerTests(unittest.TestCase):
                     self.assertEqual(bm_res["user"]["bookmarks"], ["hybrid-macro"])
 
                     post_json("/api/logout", {})
+                    with opener.open(f"http://127.0.0.1:{port}/api/me", timeout=5) as me_resp:
+                        me_data = json.loads(me_resp.read().decode("utf-8"))
+                    self.assertIsNone(me_data["user"])
+
                     login_res = post_json(
                         "/api/login",
                         {"email": "qa@example.com", "password": "password123"},
@@ -90,6 +94,7 @@ class WebsiteServerTests(unittest.TestCase):
                             {"name": "Dup", "email": "qa@example.com", "password": "password123"},
                         )
                     self.assertEqual(dup_ctx.exception.code, 409)
+                    dup_ctx.exception.close()
 
                     # Wrong password returns HTTP 401
                     with self.assertRaises(urllib.error.HTTPError) as bad_pw_ctx:
@@ -98,6 +103,7 @@ class WebsiteServerTests(unittest.TestCase):
                             {"email": "qa@example.com", "password": "wrongpassword"},
                         )
                     self.assertEqual(bad_pw_ctx.exception.code, 401)
+                    bad_pw_ctx.exception.close()
                 finally:
                     server.shutdown()
                     server.server_close()
