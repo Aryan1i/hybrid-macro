@@ -104,6 +104,30 @@ class WebsiteServerTests(unittest.TestCase):
                         )
                     self.assertEqual(bad_pw_ctx.exception.code, 401)
                     bad_pw_ctx.exception.close()
+
+                    # Unauthenticated bookmark returns HTTP 401
+                    post_json("/api/logout", {})
+                    with self.assertRaises(urllib.error.HTTPError) as unauth_bm_ctx:
+                        post_json("/api/bookmarks", {"tool_id": "hybrid-macro"})
+                    self.assertEqual(unauth_bm_ctx.exception.code, 401)
+                    unauth_bm_ctx.exception.close()
+
+                    # Invalid email & short password return HTTP 400
+                    with self.assertRaises(urllib.error.HTTPError) as bad_email_ctx:
+                        post_json(
+                            "/api/signup",
+                            {"name": "Valid Name", "email": "not-an-email", "password": "password123"},
+                        )
+                    self.assertEqual(bad_email_ctx.exception.code, 400)
+                    bad_email_ctx.exception.close()
+
+                    with self.assertRaises(urllib.error.HTTPError) as short_pw_ctx:
+                        post_json(
+                            "/api/signup",
+                            {"name": "Valid Name", "email": "new@example.com", "password": "123"},
+                        )
+                    self.assertEqual(short_pw_ctx.exception.code, 400)
+                    short_pw_ctx.exception.close()
                 finally:
                     server.shutdown()
                     server.server_close()
