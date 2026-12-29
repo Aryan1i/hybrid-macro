@@ -7,8 +7,14 @@ name = "hybrid-macro"
 version = "0.1.0"
 description = "Watch-me-once hybrid mobile macro recorder and deterministic replayer with LLM fallback"
 readme = "README.md"
+license = { text = "MIT" }
 requires-python = ">=3.10"
 dependencies = []
+
+[project.urls]
+Homepage = "https://aryan1i.github.io/hybrid-macro/"
+Repository = "https://github.com/Aryan1i/hybrid-macro"
+Issues = "https://github.com/Aryan1i/hybrid-macro/issues"
 
 [project.scripts]
 hybrid-macro = "hybrid_macro.cli:main"
