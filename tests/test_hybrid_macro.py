@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 from hybrid_macro.adb_utils import _parse_bounds, dump_ui_nodes, find_node_at
 from hybrid_macro.cli import main as cli_main
+from hybrid_macro.llm_fallback import _compact_nodes
 from hybrid_macro.recorder import _scale_coord
 from hybrid_macro.replayer import ReplayError, match_node, replay_macro
 
@@ -146,6 +147,18 @@ class HybridMacroTests(unittest.TestCase):
             )
             with self.assertRaises(ReplayError):
                 replay_macro(wf)
+
+    def test_compact_nodes_filters_and_limits(self) -> None:
+        empty_node = {
+            "text": "",
+            "content_desc": "",
+            "resource_id": "",
+            "clickable": False,
+            "center": [0, 0],
+        }
+        compact = _compact_nodes([empty_node, *SAMPLE_NODES], limit=2)
+        self.assertEqual(len(compact), 2)
+        self.assertEqual(compact[1]["text"], "Search")
 
 
 if __name__ == "__main__":
