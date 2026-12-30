@@ -202,6 +202,11 @@ class HybridMacroTests(unittest.TestCase):
         self.assertEqual(info.device_path, "/dev/input/event4")
         self.assertEqual((info.max_x, info.max_y), (7199, 15999))
 
+    def test_cli_replay_missing_workflow_returns_nonzero(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            rc = cli_main(["--workflows-dir", tmp, "replay", "does_not_exist"])
+            self.assertEqual(rc, 1)
+
 
 if __name__ == "__main__":
     unittest.main()
