@@ -227,3 +227,12 @@ The `website/` folder hosts the **TapForge** developer catalog, installation gui
   python3 website/server.py
   ```
   Then open `http://localhost:8765`.
+
+---
+
+## Community & Policies
+
+- [Contributing Guide](CONTRIBUTING.md)
+- [Security Policy](SECURITY.md)
+- [Changelog](CHANGELOG.md)
+- [MIT License](LICENSE)
