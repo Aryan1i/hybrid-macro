@@ -8,7 +8,14 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-from hybrid_macro.adb_utils import _parse_bounds, dump_ui_nodes, find_node_at
+from hybrid_macro.adb_utils import (
+    _parse_bounds,
+    dump_ui_nodes,
+    find_node_at,
+    get_screen_size,
+    get_touch_device_info,
+    list_devices,
+)
 from hybrid_macro.cli import main as cli_main
 from hybrid_macro.llm_fallback import _compact_nodes
 from hybrid_macro.recorder import _build_selector, _describe_selector, _scale_coord
@@ -169,6 +176,16 @@ class HybridMacroTests(unittest.TestCase):
         empty_sel = _build_selector(None, 50, 75)
         self.assertEqual(empty_sel["fallback_xy"], [50, 75])
         self.assertEqual(_describe_selector(empty_sel), "coords [50, 75]")
+
+    def test_list_devices_filters_ready_devices(self) -> None:
+        adb_out = (
+            "List of devices attached\n"
+            "10.7.9.157:45467\tdevice\n"
+            "emulator-5554\toffline\n"
+            "ABC123\tunauthorized\n"
+        )
+        with patch("hybrid_macro.adb_utils.run_adb", return_value=adb_out):
+            self.assertEqual(list_devices(), ["10.7.9.157:45467"])
 
 
 if __name__ == "__main__":
