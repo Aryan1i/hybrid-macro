@@ -187,6 +187,21 @@ class HybridMacroTests(unittest.TestCase):
         with patch("hybrid_macro.adb_utils.run_adb", return_value=adb_out):
             self.assertEqual(list_devices(), ["10.7.9.157:45467"])
 
+    def test_get_screen_size_and_touch_device_info(self) -> None:
+        wm_out = "Physical size: 720x1600\nOverride size: 1080x2400\n"
+        with patch("hybrid_macro.adb_utils.run_adb", return_value=wm_out):
+            self.assertEqual(get_screen_size(), (1080, 2400))
+
+        getevent_out = (
+            "add device 1: /dev/input/event4\n"
+            "  ABS_MT_POSITION_X : value 0, min 0, max 7199, fuzz 0, flat 0\n"
+            "  ABS_MT_POSITION_Y : value 0, min 0, max 15999, fuzz 0, flat 0\n"
+        )
+        with patch("hybrid_macro.adb_utils.run_adb", return_value=getevent_out):
+            info = get_touch_device_info()
+        self.assertEqual(info.device_path, "/dev/input/event4")
+        self.assertEqual((info.max_x, info.max_y), (7199, 15999))
+
 
 if __name__ == "__main__":
     unittest.main()
