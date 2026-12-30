@@ -128,6 +128,13 @@ class WebsiteServerTests(unittest.TestCase):
                         )
                     self.assertEqual(short_pw_ctx.exception.code, 400)
                     short_pw_ctx.exception.close()
+
+                    # Static server blocks .db files and path traversal
+                    for blocked in ("/users.db", "/../pyproject.toml"):
+                        with self.assertRaises(urllib.error.HTTPError) as blocked_ctx:
+                            opener.open(f"http://127.0.0.1:{port}{blocked}", timeout=5)
+                        self.assertEqual(blocked_ctx.exception.code, 404)
+                        blocked_ctx.exception.close()
                 finally:
                     server.shutdown()
                     server.server_close()
