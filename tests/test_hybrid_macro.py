@@ -277,6 +277,15 @@ class HybridMacroTests(unittest.TestCase):
             self.assertEqual(stats["coord_fallback"], 1)
             mock_tap.assert_called_once_with(123, 456, device=None)
 
+    def test_get_foreground_package_parses_both_formats(self) -> None:
+        out1 = "  mResumedActivity: ActivityRecord{abc u0 com.android.settings/.Settings t12}"
+        with patch("hybrid_macro.adb_utils.run_adb", return_value=out1):
+            self.assertEqual(get_foreground_package(), "com.android.settings")
+
+        out2 = "  topResumedActivity=ActivityRecord{def u0 com.whatsapp/.HomeActivity t99}"
+        with patch("hybrid_macro.adb_utils.run_adb", return_value=out2):
+            self.assertEqual(get_foreground_package(), "com.whatsapp")
+
 
 if __name__ == "__main__":
     unittest.main()
