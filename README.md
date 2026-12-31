@@ -233,6 +233,7 @@ The `website/` folder hosts the **TapForge** developer catalog, installation gui
 ## Community & Policies
 
 - [Contributing Guide](CONTRIBUTING.md)
+- [Code of Conduct](CODE_OF_CONDUCT.md)
 - [Security Policy](SECURITY.md)
 - [Changelog](CHANGELOG.md)
 - [MIT License](LICENSE)
