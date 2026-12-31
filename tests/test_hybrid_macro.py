@@ -246,6 +246,37 @@ class HybridMacroTests(unittest.TestCase):
             mock_swipe.assert_called_once_with(100, 800, 100, 200, duration_ms=250, device=None)
             mock_text.assert_called_once_with("hello", device=None)
 
+    def test_replay_macro_coord_fallback(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wf = Path(tmp) / "coord.json"
+            wf.write_text(
+                json.dumps(
+                    {
+                        "name": "coord",
+                        "steps": [
+                            {
+                                "action": "tap",
+                                "selector": {"text": "MissingButton", "fallback_xy": [123, 456]},
+                                "wait_before_s": 0,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with (
+                patch("hybrid_macro.replayer.dump_ui_nodes", return_value=SAMPLE_NODES),
+                patch("hybrid_macro.replayer.tap") as mock_tap,
+            ):
+                stats = replay_macro(
+                    wf,
+                    use_llm_fallback=False,
+                    allow_coord_fallback=True,
+                    step_timeout_s=0.0,
+                )
+            self.assertEqual(stats["coord_fallback"], 1)
+            mock_tap.assert_called_once_with(123, 456, device=None)
+
 
 if __name__ == "__main__":
     unittest.main()
