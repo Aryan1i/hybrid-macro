@@ -12,6 +12,7 @@ from hybrid_macro.adb_utils import (
     _parse_bounds,
     dump_ui_nodes,
     find_node_at,
+    get_foreground_package,
     get_screen_size,
     get_touch_device_info,
     list_devices,
@@ -206,6 +207,44 @@ class HybridMacroTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             rc = cli_main(["--workflows-dir", tmp, "replay", "does_not_exist"])
             self.assertEqual(rc, 1)
+
+    def test_replay_macro_deterministic_tap_swipe_and_text(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wf = Path(tmp) / "flow.json"
+            wf.write_text(
+                json.dumps(
+                    {
+                        "name": "flow",
+                        "steps": [
+                            {
+                                "action": "tap",
+                                "selector": {"resource_id": "com.app:id/search_btn", "text": "Search"},
+                                "wait_before_s": 0,
+                            },
+                            {
+                                "action": "swipe",
+                                "start_xy": [100, 800],
+                                "end_xy": [100, 200],
+                                "duration_ms": 250,
+                                "wait_before_s": 0,
+                            },
+                            {"action": "text", "text": "hello", "wait_before_s": 0},
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with (
+                patch("hybrid_macro.replayer.dump_ui_nodes", return_value=SAMPLE_NODES),
+                patch("hybrid_macro.replayer.tap") as mock_tap,
+                patch("hybrid_macro.replayer.swipe") as mock_swipe,
+                patch("hybrid_macro.replayer.input_text") as mock_text,
+            ):
+                stats = replay_macro(wf, use_llm_fallback=False)
+            self.assertEqual(stats["deterministic"], 3)
+            mock_tap.assert_called_once_with(360, 140, device=None)
+            mock_swipe.assert_called_once_with(100, 800, 100, 200, duration_ms=250, device=None)
+            mock_text.assert_called_once_with("hello", device=None)
 
 
 if __name__ == "__main__":
