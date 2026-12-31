@@ -135,6 +135,20 @@ class WebsiteServerTests(unittest.TestCase):
                             opener.open(f"http://127.0.0.1:{port}{blocked}", timeout=5)
                         self.assertEqual(blocked_ctx.exception.code, 404)
                         blocked_ctx.exception.close()
+
+                    # Short name returns HTTP 400 and unknown POST route returns HTTP 404
+                    with self.assertRaises(urllib.error.HTTPError) as short_name_ctx:
+                        post_json(
+                            "/api/signup",
+                            {"name": "A", "email": "short@example.com", "password": "password123"},
+                        )
+                    self.assertEqual(short_name_ctx.exception.code, 400)
+                    short_name_ctx.exception.close()
+
+                    with self.assertRaises(urllib.error.HTTPError) as unknown_api_ctx:
+                        post_json("/api/unknown", {})
+                    self.assertEqual(unknown_api_ctx.exception.code, 404)
+                    unknown_api_ctx.exception.close()
                 finally:
                     server.shutdown()
                     server.server_close()
