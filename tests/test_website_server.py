@@ -76,6 +76,14 @@ class WebsiteServerTests(unittest.TestCase):
                     bm_res = post_json("/api/bookmarks", {"tool_id": "hybrid-macro"})
                     self.assertEqual(bm_res["user"]["bookmarks"], ["hybrid-macro"])
 
+                    # Toggling same bookmark again removes it
+                    bm_off_res = post_json("/api/bookmarks", {"tool_id": "hybrid-macro"})
+                    self.assertEqual(bm_off_res["user"]["bookmarks"], [])
+
+                    # Re-add for login persistence assertion
+                    bm_on_res = post_json("/api/bookmarks", {"tool_id": "hybrid-macro"})
+                    self.assertEqual(bm_on_res["user"]["bookmarks"], ["hybrid-macro"])
+
                     post_json("/api/logout", {})
                     with opener.open(f"http://127.0.0.1:{port}/api/me", timeout=5) as me_resp:
                         me_data = json.loads(me_resp.read().decode("utf-8"))
