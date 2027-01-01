@@ -15,6 +15,7 @@ from hybrid_macro.adb_utils import (
     get_foreground_package,
     get_screen_size,
     get_touch_device_info,
+    input_text,
     list_devices,
 )
 from hybrid_macro.cli import main as cli_main
@@ -285,6 +286,33 @@ class HybridMacroTests(unittest.TestCase):
         out2 = "  topResumedActivity=ActivityRecord{def u0 com.whatsapp/.HomeActivity t99}"
         with patch("hybrid_macro.adb_utils.run_adb", return_value=out2):
             self.assertEqual(get_foreground_package(), "com.whatsapp")
+
+    def test_replay_macro_raises_when_element_missing(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            wf = Path(tmp) / "missing.json"
+            wf.write_text(
+                json.dumps(
+                    {
+                        "name": "missing",
+                        "steps": [
+                            {
+                                "action": "tap",
+                                "selector": {"text": "DoesNotExist"},
+                                "wait_before_s": 0,
+                            }
+                        ],
+                    }
+                ),
+                encoding="utf-8",
+            )
+            with patch("hybrid_macro.replayer.dump_ui_nodes", return_value=SAMPLE_NODES):
+                with self.assertRaises(ReplayError):
+                    replay_macro(
+                        wf,
+                        use_llm_fallback=False,
+                        allow_coord_fallback=False,
+                        step_timeout_s=0.0,
+                    )
 
 
 if __name__ == "__main__":
