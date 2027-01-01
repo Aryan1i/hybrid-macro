@@ -314,6 +314,11 @@ class HybridMacroTests(unittest.TestCase):
                         step_timeout_s=0.0,
                     )
 
+    def test_input_text_escapes_spaces(self) -> None:
+        with patch("hybrid_macro.adb_utils.run_adb") as mock_run:
+            input_text("hello world", device="DEV1")
+        mock_run.assert_called_once_with("shell", "input", "text", "hello%sworld", device="DEV1")
+
 
 if __name__ == "__main__":
     unittest.main()
